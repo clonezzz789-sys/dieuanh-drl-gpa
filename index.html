@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ tay Học tập & Rèn luyện</title>
+<meta name="claude:search" content="Ứng dụng web quản lý điểm rèn luyện (ĐRL), điểm học tập GPA và tính điểm thi cuối kỳ tối thiểu để đạt học bổng. Tự động phân loại hoạt động vào 5 mục theo quy chế ĐHQG-HCM, có trần điểm, xếp loại và sao lưu JSON. Giao diện tông hồng trắng. Còn gọi là sổ tay sinh viên, student GPA tracker.">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}body{background:#fff5f8;color:#3b2a31;font-family:'Be Vietnam Pro',system-ui,sans-serif}input,select{outline:none}input:focus,select:focus{box-shadow:0 0 0 2px #f9a8d4}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
+</head><body><div id="r"></div>
+<script>
+const {useState,useEffect}=React;const html=htm.bind(React.createElement);
+const SEC=[{n:1,t:'Chấp hành pháp luật & nội quy',c:25},{n:2,t:'Học tập & NCKH',c:20},{n:3,t:'Chính trị - xã hội, văn hóa, thể thao',c:20},{n:4,t:'Quan hệ cộng đồng',c:15},{n:5,t:'Cán bộ lớp, Đoàn - Hội, thành tích',c:20}];
+// code;tên;mục;điểm mặc định;trần;từ khóa  (điểm âm = vi phạm, trần = mức trừ tối đa)
+const RAW=`CT1101N;Chấp hành pháp luật, văn bản cấp trên;1;5;5;phap luat,van ban chi dao
+CT1201N;Chấp hành nội quy, quy chế Trường;1;7;7;noi quy,quy che
+CT1301N;Tuần sinh hoạt công dân - SV;1;5;5;sinh hoat cong dan,shcd
+CT1302N;Đối thoại SV cấp Trường;1;5;5;doi thoai truong
+CT1303N;Đối thoại SV cấp Khoa;1;3;3;doi thoai khoa
+CT1304N;Sinh hoạt lớp, chi Đoàn, chi Hội đầy đủ;1;6;6;hop lop,sinh hoat lop,chi doan,chi hoi
+CT1305N;Khai báo thông tin, nơi cư trú;1;3;25;khai bao,cu tru,tam tru
+CT1306N;Trả lời khảo sát, lấy ý kiến;1;3;25;khao sat,lay y kien
+CT1402N;Gây rối, vi phạm giao thông/cư trú;1;-15;100;gay roi,giao thong,vi pham cu tru
+CT1403N;Bị nhắc nhở/lập biên bản;1;-10;100;nhac nho,bien ban
+CT1404N;Không tham gia Tuần SHCD;1;-5;100;khong tham gia tuan
+CT1405N;Không tham gia BHYT;1;-10;100;bhyt,bao hiem y te
+CT1406N;Không cập nhật hồ sơ SV;1;-10;100;cap nhat ho so
+CT1407N;Ngoại trú khu quy hoạch ĐHQG;1;-15;100;ngoai tru
+CT1408N;Đăng ký nhưng vắng không lý do;1;-5;100;vang khong ly do,dang ky nhung vang
+CT1409N;Vi phạm khác;1;-100;100;vi pham khac
+CT2101N;ĐTB học kỳ Xuất sắc (tự động);2;10;10;
+CT2102N;ĐTB học kỳ Giỏi (tự động);2;7;7;
+CT2103N;ĐTB học kỳ Khá (tự động);2;4;4;
+CT2104N;ĐTB học kỳ TB-Khá/TB (tự động);2;2;2;
+CT2105N;Chuyên cần trên 80%;2;2;2;chuyen can
+CT2106N;Đạt CĐR ngoại ngữ;2;3;3;chuan dau ra ngoai ngu,toeic,ielts
+CT2107N;Đạt CĐR năng lực số;2;3;3;nang luc so
+CT2108N;Môn tiếng Anh từ 7.0;2;2;2;tieng anh 7
+CT2201N;Hoàn thành đề tài NCKH cấp Khoa;2;3;3;de tai
+CT2202N;Tập huấn phương pháp/kỹ năng NCKH;2;3;20;tap huan nckh,phuong phap nghien cuu
+CT2203N;Bài viết tạp chí/kỷ yếu;2;3;20;bai viet,tap chi,ky yeu
+CT2204N;Hội nghị, hội thảo, tọa đàm, workshop NCKH;2;3;20;hoi thao,toa dam,workshop,hoi nghi
+CT2205N;CLB học thuật, khởi nghiệp, sáng tạo;2;3;3;clb hoc thuat,khoi nghiep,doi moi sang tao
+CT2206N;Hoạt động NCKH khác;2;2;2;nghien cuu
+CT2301N;BTC/thí sinh cuộc thi học thuật;2;5;20;thi hoc thuat,olympic
+CT2302N;Cổ vũ cuộc thi học thuật;2;2;20;co vu cuoc thi hoc thuat
+CT2303N;Thi cử khác;2;2;20;ky thi,cuoc thi
+CT2401N;ĐTB học kỳ tăng so với kỳ trước;2;2;2;diem tang,tien bo
+CT2501N;Giao lưu doanh nghiệp, cựu SV;2;3;20;doanh nhan,doanh nghiep,cuu sinh vien
+CT2502N;Tham quan doanh nghiệp;2;3;20;tham quan
+CT2503N;Trao đổi bằng tiếng Anh tại Trường;2;3;20;english,trao doi tieng anh
+CT2504N;Giao lưu văn hóa, hội nhập quốc tế;2;3;20;hoi nhap,quoc te
+CT2505N;Khóa học kỹ năng mềm, kỹ năng sống;2;3;20;ky nang mem,ky nang song
+CT2506N;Tập huấn kỹ năng chuyên môn, tìm việc;2;3;20;tap huan ky nang,tim viec,nghiep vu
+CT2507N;Hoạt động ngoại khóa khác;2;2;20;ngoai khoa
+CT2601N;Ngày hội việc làm;2;3;20;ngay hoi viec lam,job fair
+CT2602N;Thực tập, kiến tập doanh nghiệp;2;5;5;thuc tap,kien tap
+CT2603N;Hợp đồng lao động thử việc/chính thức;2;7;7;hop dong lao dong,thu viec,di lam
+CT2604N;Việc làm khác;2;2;2;viec lam
+CT2703N;Vi phạm học tập;2;-5;100;gian lan,vi pham hoc tap,vi pham thi
+CT3101N;Về nguồn, chuyên đề chính trị, nghị quyết;3;3;20;ve nguon,chuyen de,thoi su,nghi quyet,chinh tri
+CT3102N;Tuyên truyền phòng chống tội phạm, tệ nạn;3;2;4;phong chong,toi pham,te nan
+CT3201N;CLB văn hóa văn nghệ;3;3;3;clb van nghe,clb van hoa
+CT3202N;Giao lưu văn hóa, ngày hội SV;3;3;20;ngay hoi sinh vien,giao luu van hoa
+CT3203N;BTC/thí sinh/biểu diễn văn nghệ;3;3;20;van nghe,bieu dien
+CT3204N;Cổ vũ cuộc thi văn nghệ;3;2;20;co vu van nghe
+CT3205N;Thẩm mỹ, sáng tạo nghệ thuật;3;3;20;nghe thuat,tham my,nhiep anh
+CT3206N;Văn hóa văn nghệ khác;3;2;4;
+CT3301N;Tập luyện thể thao thường xuyên;3;3;3;tap luyen,gym,chay bo
+CT3302N;CLB thể dục thể thao;3;3;3;clb the thao,clb bong
+CT3303N;BTC/thí sinh giải thể thao;3;3;20;giai the thao,giai bong,giai dau
+CT3304N;Cổ vũ giải đấu thể thao;3;2;20;co vu giai
+CT3305N;Phát triển thể chất khác;3;2;20;suc khoe,the chat,the thao
+CT3306N;Thể thao khác;3;2;4;
+CT3401N;Phong trào/minigame Đoàn - Hội;3;3;20;minigame,phong trao,doan hoi
+CT3402N;CLB tình nguyện, CTXH;3;3;3;clb tinh nguyen,clb ctxh
+CT3403N;Tình nguyện, phục vụ cộng đồng;3;3;20;tinh nguyen,hien mau,nhan dao,mua he xanh,cong dong
+CT3404N;Tình nguyện ngoài Trường;3;0;0;ngoai truong
+CT3405N;Trường hợp đặc biệt/khó khăn;3;2;20;dac biet,kho khan
+CT3406N;Công ích khác;3;2;4;
+CT3501N;ĐHQG-HCM xanh, quảng bá hình ảnh;3;3;20;xanh,quang ba,hinh anh
+CT3502N;Đại diện SV giao lưu (có quyết định);3;3;20;dai dien
+CT3603N;Vi phạm (chính trị - xã hội);3;-5;100;vi pham
+CT4101N;Tuyên truyền chủ trương, pháp luật;4;3;6;tuyen truyen,chinh sach
+CT4201N;Hoạt động theo chủ trương được khen;4;3;15;chu truong,khen thuong
+CT4202N;Xã hội địa phương được khen;4;3;3;dia phuong
+CT4203N;Giúp đỡ người khó khăn, bạn bè;4;2;2;giup do
+CT4204N;Hoạt động có công văn huy động;4;3;15;cong van,huy dong
+CT4205N;Kết nạp/chuyển Đảng chính thức;4;5;5;ket nap,chuyen dang
+CT4303N;Vi phạm (cộng đồng);4;-5;15;vi pham cong dong
+CT5101N;Cấp ủy chi bộ SV;5;5;5;chi bo,cap uy
+CT5102N;Ban cán sự lớp;5;4;4;ban can su,lop truong,lop pho,bi thu lop
+CT5103N;BCH Đoàn - Hội;5;3;20;bch,ban chap hanh
+CT5104N;Ban điều hành CLB, đội nhóm;5;3;20;ban dieu hanh,chu nhiem clb
+CT5105N;Điều hành tổ chức khác thuộc Trường;5;3;20;
+CT5201N;Đóng góp ý kiến sinh hoạt lớp/chi Đoàn;5;3;9;dong gop,y kien
+CT5202N;Cộng tác viên phòng, khoa;5;3;3;ctv,cong tac vien
+CT5203N;Hoạt động phát sinh khác;5;2;20;
+CT5301N;Thành tích được khen thưởng (Trường/Khoa);5;3;20;thanh tich,giay khen,giai nhat,giai nhi,giai ba
+CT5302N;Khen thưởng cấp ĐHQG, tỉnh/thành;5;7;20;dhqg,cap tinh,thanh pho
+CT5303N;Khen thưởng cấp Bộ, quốc gia, quốc tế;5;10;20;cap bo,quoc gia
+CT5402N;Vi phạm (cán bộ, thành tích);5;-5;100;vi pham can bo`;
+const CR=RAW.split('\n').map(l=>{const[code,name,sec,pts,cap,kw]=l.split(';');return{code,name,sec:+sec,pts:+pts,cap:+cap,kw:(kw||'').split(',').filter(Boolean)}});
+const CM=Object.fromEntries(CR.map(c=>[c.code,c]));
+const AUTO=['CT2101N','CT2102N','CT2103N','CT2104N'];
+const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+function classify(n){const t=nz(n);let b=null,m=0;CR.forEach(c=>{if(AUTO.includes(c.code))return;const s=c.kw.reduce((a,k)=>a+(t.includes(k)?k.length:0),0);if(s>m){m=s;b=c}});return b}
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const g4=s=>s>=9?4:s>=8?3.5:s>=7?3:s>=6?2.5:s>=5?2:s>=4?1.5:0;
+const t10=(c,x)=>{const f=num(c.f)??x;if(f==null)return null;return (num(c.q)??0)*c.w/100+f*(1-c.w/100)};
+const gpa=(cs,x)=>{let cr=0,a=0,b=0;cs.forEach(c=>{const t=t10(c,x),k=+c.cr||0;if(t==null||!k)return;cr+=k;a+=k*t;b+=k*g4(Math.round(t*10)/10)});return cr?{g10:a/cr,g4:b/cr,cr}:{g10:0,g4:0,cr:0}};
+const ok=(cs,g,x)=>{const r=gpa(cs,x);return r.g10>=g.t10-1e-9&&r.g4>=g.t4-1e-9};
+function need(cs,g){if(!cs.some(c=>num(c.f)==null&&+c.cr>0))return null;if(ok(cs,g,0))return 0;if(!ok(cs,g,10))return 11;let lo=0,hi=10;for(let i=0;i<30;i++){const m=(lo+hi)/2;ok(cs,g,m)?hi=m:lo=m}return Math.ceil(hi*10-1e-6)/10}
+function autoGpa(g,has){if(!has)return null;return g>=3.6?{code:'CT2101N',pts:10}:g>=3.2?{code:'CT2102N',pts:7}:g>=2.5?{code:'CT2103N',pts:4}:{code:'CT2104N',pts:2}}
+function calc(S){const per={};const add=(k,p)=>per[k]=(per[k]||0)+p;
+ S.entries.forEach(e=>add(e.code,e.pts));Object.keys(S.chk).forEach(k=>S.chk[k]&&add(k,CM[k].pts));
+ const cur=gpa(S.courses),au=autoGpa(cur.g4,cur.cr>0);if(au)add(au.code,au.pts);
+ const secs=SEC.map(s=>{let pos=0,neg=0;CR.filter(c=>c.sec===s.n).forEach(c=>{const v=per[c.code];if(!v)return;if(c.pts<0)neg+=Math.max(v,-c.cap);else pos+=Math.min(v,c.cap)});
+  return{...s,pos,neg,v:Math.max(0,Math.min(s.c,pos)+neg)}});
+ const total=Math.min(100,secs.reduce((a,s)=>a+s.v,0));return{per,secs,total,au,cur}}
+const rank=t=>t>=90?'Xuất sắc':t>=80?'Tốt':t>=65?'Khá':t>=50?'Trung bình':t>=35?'Yếu':'Kém';
+const SAMPLE={entries:[{id:1,s:1,name:'Hiến máu nhân đạo',code:'CT3403N',pts:5},{id:2,s:1,name:'Họp lớp đầy đủ',code:'CT1304N',pts:6},{id:3,s:1,name:'Tham gia hội thảo pháp luật',code:'CT2204N',pts:3},{id:4,s:1,name:'Làm CTV Đoàn khoa',code:'CT5202N',pts:3}],
+ chk:{CT1101N:true,CT1201N:true},
+ courses:[{id:1,s:1,name:'Kinh tế vi mô',cr:3,w:30,q:8,f:'7.5'},{id:2,s:1,name:'Luật dân sự',cr:3,w:40,q:9,f:'8.5'},{id:3,s:1,name:'Tiếng Anh chuyên ngành',cr:3,w:40,q:8.5,f:''},{id:4,s:1,name:'Pháp luật đại cương',cr:2,w:30,q:9,f:''}],
+ goal:{t10:8,t4:3.2,drl:80}};
+const K='drl-hocbong-v1';
+const load=()=>{try{const v=localStorage.getItem(K);if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(SAMPLE))};
+const card='bg-white rounded-3xl border border-pink-100 shadow-sm p-4 sm:p-5';
+const inp='w-full rounded-xl border border-pink-200 bg-pink-50/40 px-2.5 py-1.5 text-sm';
+const btn='rounded-xl px-3 py-1.5 text-sm font-medium transition ';
+const fmt=(n,d=2)=>(+n).toFixed(d);
+const Bar=({v,m,c,mark})=>html`<div class="relative h-2.5 rounded-full bg-pink-100 overflow-hidden"><div class=${'h-full rounded-full '+(c||'bg-pink-500')} style=${{width:Math.max(0,Math.min(100,v/m*100))+'%'}}></div>${mark!=null&&html`<div class="absolute top-0 h-full w-0.5 bg-rose-900/60" style=${{left:Math.min(100,mark/m*100)+'%'}}></div>`}</div>`;
+
+function Dash({S,R,setTab}){const g=S.goal,c=R.cur,x=need(S.courses,g);
+ const st=x==null?(ok(S.courses,g,null)?['ok','Bạn đã đạt mục tiêu học bổng.']:['bad','Chưa đạt mục tiêu với điểm hiện tại.']):x>10?['bad','Mục tiêu vượt khả năng: cần trên 10 điểm cuối kỳ.']:x===0?['ok','Đã an toàn: dù thi 0 điểm vẫn đạt mục tiêu.']:['mid','Cần thi cuối kỳ tối thiểu '+fmt(x,1)+' điểm.'];
+ const cl={ok:'bg-emerald-50 text-emerald-700 border-emerald-200',mid:'bg-amber-50 text-amber-700 border-amber-200',bad:'bg-rose-50 text-rose-700 border-rose-200'}[st[0]];
+ return html`<div class="grid gap-4 md:grid-cols-2">
+ <div class=${card}><div class="text-sm text-rose-400">GPA học kỳ hiện tại</div><div class="mt-1 flex items-end gap-3"><span class="text-5xl font-bold text-pink-600">${fmt(c.g4)}</span><span class="pb-1.5 text-rose-400">/ 4.0 · ${fmt(c.g10)} hệ 10</span></div>
+  <div class="mt-3"><${Bar} v=${c.g4} m=${4} mark=${g.t4}/></div><div class="mt-1 text-xs text-rose-400">Vạch đậm là mục tiêu ${g.t4} / ${g.t10}</div></div>
+ <div class=${card}><div class="text-sm text-rose-400">Điểm rèn luyện</div><div class="mt-1 flex items-end gap-3"><span class="text-5xl font-bold text-pink-600">${R.total}</span><span class="pb-1.5 text-rose-400">/ 100 · ${rank(R.total)}</span></div>
+  <div class="mt-3"><${Bar} v=${R.total} m=${100} mark=${g.drl}/></div><div class="mt-1 text-xs text-rose-400">Yêu cầu ĐRL cho học bổng: tối thiểu ${g.drl}</div></div>
+ <div class=${card+' md:col-span-2 border '+cl}><div class="font-medium">${st[1]}</div><div class="text-sm mt-1">${R.total>=g.drl?'ĐRL đủ điều kiện.':'ĐRL còn thiếu '+(g.drl-R.total)+' điểm.'} <button class="underline" onClick=${()=>setTab(2)}>Xem chi tiết</button></div></div>
+ <div class=${card+' md:col-span-2'}><div class="font-medium mb-3">Điểm theo từng mục</div><div class="grid gap-3 sm:grid-cols-2">${R.secs.map(s=>html`<div key=${s.n}><div class="flex justify-between text-sm"><span>Mục ${s.n}. ${s.t}</span><b>${s.v}/${s.c}</b></div><${Bar} v=${s.v} m=${s.c} c=${s.v>=s.c?'bg-rose-400':'bg-pink-400'}/></div>`)}</div></div></div>`}
+
+function Drl({S,up,R}){
+ const[f,setF]=useState({name:'',code:'CT3403N',pts:3,cu:''});const cr=CM[f.code],vio=cr.pts<0;
+ const setName=n=>{const c=classify(n);setF(p=>c?{...p,name:n,code:c.code,pts:c.pts,cu:''}:{...p,name:n})};
+ const setCode=code=>setF(p=>({...p,code,pts:CM[code].pts,cu:''}));
+ const add=()=>{if(!f.name.trim())return;const p=f.cu!==''?+f.cu:f.pts;up(s=>{s.entries.push({id:Date.now(),name:f.name.trim(),code:f.code,pts:p})});setF(p=>({...p,name:'',cu:''}))};
+ const q=vio?[-3,-5,-10,-15]:[1,2,3,5];
+ return html`<div class="grid gap-4">
+ <div class=${card}><div class="font-medium mb-2">Thêm nhanh hoạt động</div>
+  <input class=${inp} placeholder="Gõ tên hoạt động, ví dụ: Hiến máu nhân đạo" value=${f.name} onInput=${e=>setName(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&add()}/>
+  <div class="mt-2 text-xs text-rose-400">Tự nhận diện theo từ khóa, bạn có thể đổi tiêu chí bên dưới nếu chưa đúng.</div>
+  <select class=${inp+' mt-2'} value=${f.code} onChange=${e=>setCode(e.target.value)}>${SEC.map(s=>html`<optgroup key=${s.n} label=${'Mục '+s.n+'. '+s.t}>${CR.filter(c=>c.sec===s.n&&!AUTO.includes(c.code)).map(c=>html`<option key=${c.code} value=${c.code}>${c.pts<0?'⚠ ':''}${c.code} · ${c.name}</option>`)}</optgroup>`)}</select>
+  <div class="mt-3 flex flex-wrap items-center gap-2">${q.map(p=>html`<button key=${p} class=${btn+(f.cu===''&&f.pts===p?'bg-pink-500 text-white':'bg-pink-50 text-pink-700 hover:bg-pink-100')} onClick=${()=>setF(o=>({...o,pts:p,cu:''}))}>${p>0?'+':''}${p}</button>`)}
+   <input class=${inp+' !w-24'} type="number" placeholder="Tùy chỉnh" value=${f.cu} onInput=${e=>setF(o=>({...o,cu:e.target.value}))}/>
+   <button class=${btn+'bg-pink-500 text-white hover:bg-pink-600 ml-auto'} onClick=${add}>Thêm ${f.cu!==''?(f.cu>0?'+':'')+f.cu:(f.pts>0?'+':'')+f.pts} điểm</button></div>
+  <div class="mt-1 text-xs text-rose-400">Điểm thấp nhất/cao nhất của tiêu chí này: ${vio?'trừ tối đa '+cr.cap:'trần '+cr.cap} đ</div></div>
+ ${R.secs.map(s=>{const es=S.entries.filter(e=>CM[e.code].sec===s.n);return html`<div key=${s.n} class=${card}>
+  <div class="flex justify-between items-baseline"><div class="font-medium">Mục ${s.n}. ${s.t}</div><div class=${'font-bold '+(s.v>=s.c?'text-rose-500':'text-pink-600')}>${s.v}/${s.c}</div></div>
+  <div class="my-2"><${Bar} v=${s.v} m=${s.c} c=${s.v>=s.c?'bg-rose-400':'bg-pink-400'}/></div>
+  ${s.pos>s.c&&html`<div class="text-xs text-amber-600 mb-1">Đã chạm trần mục: ${s.pos} điểm cộng, chỉ tính ${s.c}.</div>`}
+  ${s.n===1&&['CT1101N','CT1201N'].map(k=>html`<label key=${k} class="flex items-center gap-2 py-1 text-sm"><input type="checkbox" class="accent-pink-500 h-4 w-4" checked=${!!S.chk[k]} onChange=${()=>up(x=>{x.chk[k]=!x.chk[k]})}/><span>${k} · ${CM[k].name}</span><b class="ml-auto text-pink-600">+${CM[k].pts}</b></label>`)}
+  ${s.n===2&&html`<div class="flex gap-2 py-1 text-sm"><span>${R.au?R.au.code+' · ĐTB học kỳ (đồng bộ từ GPA '+fmt(R.cur.g4)+')':'Chưa có điểm học tập để đồng bộ'}</span>${R.au&&html`<b class="ml-auto text-pink-600">+${R.au.pts}</b>`}</div>`}
+  ${es.map(e=>{const c=CM[e.code],over=c.pts>=0&&R.per[e.code]>c.cap;return html`<div key=${e.id} class="flex items-center gap-2 py-1.5 text-sm border-t border-pink-50"><div class="min-w-0 flex-1"><div class="truncate">${e.name}${e.s?' · mẫu':''}</div><div class="text-xs text-rose-400">${e.code} · ${c.name}${over?' · vượt trần tiêu chí ('+c.cap+')':''}</div></div><b class=${e.pts<0?'text-rose-500':'text-pink-600'}>${e.pts>0?'+':''}${e.pts}</b><button class="text-rose-300 hover:text-rose-600 px-1" onClick=${()=>up(x=>{x.entries=x.entries.filter(i=>i.id!==e.id)})}>✕</button></div>`})}
+ </div>`})}
+ <div class=${card+' text-center'}><span class="text-rose-400">Tổng ĐRL</span> <b class="text-3xl text-pink-600 mx-2">${R.total}</b><span class="font-medium">${rank(R.total)}</span></div></div>`}
+
+function Gpa({S,up,R}){const g=S.goal,cs=S.courses,cur=R.cur,x=need(cs,g),mx=gpa(cs,10);
+ const setC=(id,k,v)=>up(s=>{s.courses.find(c=>c.id===id)[k]=v});
+ const setG=(k,v)=>up(s=>{s.goal[k]=num(v)??0});
+ const P=[['Khá',7,2.5,65],['Giỏi',8,3.2,80],['Xuất sắc',9,3.6,90]];
+ const cell=(c,k,w,t)=>html`<input class=${inp+' '+w} type=${t||'text'} inputmode="decimal" value=${c[k]} onInput=${e=>setC(c.id,k,t==='text'||!t&&k==='name'?e.target.value:e.target.value)}/>`;
+ return html`<div class="grid gap-4">
+ <div class=${card}><div class="font-medium mb-2">Mục tiêu học bổng</div><div class="flex flex-wrap gap-2 mb-3">${P.map(p=>html`<button key=${p[0]} class=${btn+(g.t10===p[1]&&g.t4===p[2]?'bg-pink-500 text-white':'bg-pink-50 text-pink-700 hover:bg-pink-100')} onClick=${()=>up(s=>{s.goal={t10:p[1],t4:p[2],drl:p[3]}})}>${p[0]} ≥ ${p[1]} / ${p[2]}</button>`)}</div>
+  <div class="grid grid-cols-3 gap-2 text-xs text-rose-400"><label>GPA hệ 10<input class=${inp} inputmode="decimal" value=${g.t10} onInput=${e=>setG('t10',e.target.value)}/></label><label>GPA hệ 4<input class=${inp} inputmode="decimal" value=${g.t4} onInput=${e=>setG('t4',e.target.value)}/></label><label>ĐRL tối thiểu<input class=${inp} inputmode="decimal" value=${g.drl} onInput=${e=>setG('drl',e.target.value)}/></label></div>
+  <div class=${'mt-3 rounded-2xl border p-3 text-sm '+(x==null?'bg-pink-50 border-pink-100':x>10?'bg-rose-50 border-rose-200 text-rose-700':x===0?'bg-emerald-50 border-emerald-200 text-emerald-700':'bg-amber-50 border-amber-200 text-amber-700')}>${x==null?'Tất cả môn đã có điểm: GPA '+fmt(cur.g4)+' / '+fmt(cur.g10)+(ok(cs,g,null)?' đạt mục tiêu.':' chưa đạt mục tiêu.'):x>10?'Lố mục tiêu: dù thi 10 điểm các môn còn lại, GPA cao nhất chỉ đạt '+fmt(mx.g4)+' / '+fmt(mx.g10)+'.':x===0?'Đã an toàn: đạt mục tiêu dù điểm cuối kỳ các môn còn lại bằng 0.':'Cần điểm cuối kỳ tối thiểu '+fmt(x,1)+' ở các môn chưa thi (nếu thi đều nhau) để đạt mục tiêu.'}</div>
+  <div class="mt-2 text-sm">${R.total>=g.drl?html`<span class="text-emerald-600">ĐRL ${R.total} đủ điều kiện (cần ${g.drl}).</span>`:html`<span class="text-rose-500">ĐRL ${R.total}, còn thiếu ${g.drl-R.total} điểm so với yêu cầu ${g.drl}.</span>`}</div></div>
+ <div class=${card}><div class="flex items-center mb-2"><div class="font-medium">Môn học học kỳ này</div><button class=${btn+'ml-auto bg-pink-500 text-white'} onClick=${()=>up(s=>{s.courses.push({id:Date.now(),name:'Môn mới',cr:3,w:30,q:'',f:''})})}>Thêm môn</button></div>
+ <div class="overflow-x-auto"><table class="w-full min-w-[760px] text-sm"><thead class="text-left text-xs text-rose-400"><tr><th class="pb-1">Tên môn</th><th>Tín chỉ</th><th>% quá trình</th><th>Điểm QT</th><th>Điểm cuối kỳ</th><th>Tổng kết (10 / 4)</th><th>CK tối thiểu</th><th></th></tr></thead><tbody>
+ ${cs.map(c=>{const t=t10(c),pend=num(c.f)==null;return html`<tr key=${c.id} class="border-t border-pink-50"><td class="py-1.5 pr-2">${cell(c,'name','min-w-[150px]')}</td><td class="pr-2">${cell(c,'cr','w-16')}</td><td class="pr-2">${cell(c,'w','w-20')}</td><td class="pr-2">${cell(c,'q','w-20')}</td><td class="pr-2">${cell(c,'f','w-20')}</td>
+ <td>${t==null?'—':fmt(t)+' / '+fmt(g4(Math.round(t*10)/10),1)}</td><td class="font-medium">${pend&&x!=null?(x>10?html`<span class="text-rose-500">Lố (&gt;10)</span>`:x===0?html`<span class="text-emerald-600">An toàn</span>`:html`<span class="text-amber-600">${fmt(x,1)}</span>`):'—'}</td>
+ <td><button class="text-rose-300 hover:text-rose-600" onClick=${()=>up(s=>{s.courses=s.courses.filter(i=>i.id!==c.id)})}>✕</button></td></tr>`})}</tbody></table></div>
+ ${!cs.length&&html`<div class="py-4 text-center text-sm text-rose-400">Chưa có môn nào. Bấm Thêm môn để bắt đầu.</div>`}
+ <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"><span>Tín chỉ tính GPA: <b>${cur.cr}</b></span><span>GPA hiện tại: <b class="text-pink-600">${fmt(cur.g4)}</b> / 4 · <b>${fmt(cur.g10)}</b> / 10</span></div>
+ <div class="mt-2"><${Bar} v=${cur.g4} m=${4} mark=${g.t4}/></div></div></div>`}
+
+function Backup({S,setS,close}){const[t,setT]=useState(JSON.stringify(S,null,1));const[m,setM]=useState('');
+ return html`<div class="fixed inset-0 z-30 bg-rose-900/30 flex items-center justify-center p-4"><div class=${card+' w-full max-w-lg'}><div class="font-medium mb-1">Sao lưu dữ liệu (JSON)</div><div class="text-xs text-rose-400 mb-2">Sao chép đoạn này và lưu vào ghi chú. Để khôi phục, dán lại vào ô rồi bấm Nhập.</div>
+ <textarea class=${inp+' h-56 font-mono text-xs'} value=${t} onInput=${e=>setT(e.target.value)}></textarea><div class="mt-2 text-sm text-rose-500">${m}</div>
+ <div class="mt-2 flex gap-2"><button class=${btn+'bg-pink-50 text-pink-700'} onClick=${()=>{try{navigator.clipboard.writeText(t).then(()=>setM('Đã sao chép.'),()=>setM('Không tự sao chép được, hãy bôi đen và copy.'))}catch(e){setM('Không tự sao chép được, hãy bôi đen và copy.')}}}>Sao chép</button>
+ <button class=${btn+'bg-pink-500 text-white'} onClick=${()=>{try{const d=JSON.parse(t);if(!d.entries||!d.courses||!d.goal)throw 0;setS({chk:{},...d});setM('Đã nhập dữ liệu.')}catch(e){setM('JSON không hợp lệ: cần có entries, courses và goal.')}}}>Nhập</button>
+ <button class=${btn+'ml-auto text-rose-400'} onClick=${close}>Đóng</button></div></div></div>`}
+
+function App(){const[S,setS]=useState(load);const[tab,setTab]=useState(0);const[bk,setBk]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}},[S]);
+ const up=fn=>setS(s=>{const n=JSON.parse(JSON.stringify(s));fn(n);return n});
+ const R=calc(S);const hasS=S.entries.some(e=>e.s)||S.courses.some(c=>c.s);
+ return html`<div class="mx-auto max-w-4xl px-3 pb-10"><header class="py-5 flex flex-wrap items-center gap-2"><div><h1 class="text-2xl font-bold text-pink-600">Sổ tay Học tập & Rèn luyện</h1><div class="text-sm text-rose-400">Dữ liệu lưu ngay trên trình duyệt của bạn</div></div>
+ <div class="ml-auto flex gap-2"><button class=${btn+'bg-white border border-pink-200 text-pink-700'} onClick=${()=>setBk(true)}>Sao lưu / Nhập</button>${hasS&&html`<button class=${btn+'bg-white border border-pink-200 text-rose-500'} onClick=${()=>up(s=>{s.entries=s.entries.filter(e=>!e.s);s.courses=s.courses.filter(c=>!c.s)})}>Xóa dữ liệu mẫu</button>`}</div></header>
+ <nav class="mb-4 flex gap-1 rounded-2xl bg-pink-100/70 p-1">${['Tổng quan','Điểm rèn luyện','Điểm học tập & học bổng'].map((t,i)=>html`<button key=${i} class=${'flex-1 rounded-xl px-2 py-2 text-sm font-medium transition '+(tab===i?'bg-white text-pink-600 shadow-sm':'text-rose-400')} onClick=${()=>setTab(i)}>${t}</button>`)}</nav>
+ ${tab===0&&html`<${Dash} S=${S} R=${R} setTab=${setTab}/>`}${tab===1&&html`<${Drl} S=${S} up=${up} R=${R}/>`}${tab===2&&html`<${Gpa} S=${S} up=${up} R=${R}/>`}
+ ${bk&&html`<${Backup} S=${S} setS=${setS} close=${()=>setBk(false)}/>`}</div>`}
+ReactDOM.createRoot(document.getElementById('r')).render(html`<${App}/>`);
+</script></body></html>
